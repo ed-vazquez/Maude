@@ -1,4 +1,7 @@
-TESTS = \
+check_PROGRAMS = gcSelection
+gcSelection_SOURCES = gcSelection.cc
+
+script_tests = \
 	gcProfile \
 	gcOptions \
 	directoryTest \
@@ -153,4 +156,5 @@ RESULT_FILES = \
 	extensionAttribute.expected \
 	riverCrossing.expected
 
-EXTRA_DIST = $(TESTS) $(MAUDE_FILES) $(RESULT_FILES)
+EXTRA_DIST = $(script_tests) $(MAUDE_FILES) $(RESULT_FILES)
+TESTS = $(script_tests) $(check_PROGRAMS)

@@ -64,6 +64,7 @@ maude_LDADD = \
 	$(LIBSIGSEGV_LIB)
 
 maude_SOURCES = \
+	gcSelection.hh \
 	gcProfile.hh \
 	main.cc
 

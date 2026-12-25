@@ -69,7 +69,7 @@ version change. Profile use is explicit on each subsequent execution,
 performs no calibration, and rejects incompatible or malformed files.
 Do not combine either option with manual GC flags. Use `-no-advise` to
 silence the profile load notice. Run the focused tests from a built tree
-with `make -C tests/Misc check TESTS="gcOptions gcProfile"`.
+with `make -C tests/Misc check TESTS="gcOptions gcProfile gcSelection"`.
 
 ## Get Maude
 

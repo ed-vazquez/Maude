@@ -3,7 +3,7 @@
 #ifndef MAUDE_GC_PROFILE_HH
 #define MAUDE_GC_PROFILE_HH
 
-#include <algorithm>
+#include "gcSelection.hh"
 #include <chrono>
 #include <fstream>
 #include <sstream>
@@ -16,11 +16,6 @@
 
 namespace GCProfile
 {
-  struct Setting
-  {
-    int kib, arenas;
-  };
-
   static void
   require(bool ok, const string& reason)
   {
@@ -81,13 +76,6 @@ namespace GCProfile
         require(false, "could not save " + path);
       }
   }
-
-  struct Trial
-  {
-    Setting s;
-    double ms[3];
-    long peakKiB;
-  };
 
   static bool
   identical(FILE* a, FILE* b)
@@ -203,22 +191,15 @@ namespace GCProfile
     fclose(input);
     fclose(reference);
 
-    double fastest = trials[0].ms[0];
+    const Trial& best = selectProfile(trials);
     for (Trial& t : trials)
       {
-        sort(t.ms, t.ms + 3);
-        fastest = min(fastest, t.ms[1]);
         cerr << "GC candidate " << t.s.kib << " KiB, " << t.s.arenas << " arenas, "
              << t.ms[1] << " ms median, " << t.peakKiB << " KiB peak RSS\n";
       }
-    const Trial* best = nullptr;
-    for (const Trial& t : trials)
-      if (t.ms[1] <= fastest * 1.03 && (!best || t.peakKiB < best->peakKiB ||
-          (t.peakKiB == best->peakKiB && t.ms[1] < best->ms[1])))
-        best = &t;
-    save(path, best->s);
-    cerr << "GC profile saved to " << path << " (" << best->s.kib << " KiB, "
-         << best->s.arenas << " arenas)\n";
+    save(path, best.s);
+    cerr << "GC profile saved to " << path << " (" << best.s.kib << " KiB, "
+         << best.s.arenas << " arenas)\n";
   }
 
   static void
