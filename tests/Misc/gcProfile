@@ -1,0 +1,96 @@
+#!/bin/sh
+set -eu
+export MAUDE_LIB="$srcdir/../../src/Main"
+maude=../../src/Main/maude
+work=gcProfile.$$
+mkdir "$work"
+trap 'rm -rf "$work"' EXIT
+output=$work/output
+input=$work/input.maude
+profile=$work/settings
+tune=-gc-tune=$profile
+reuse=-gc-profile=$profile
+
+run_maude() {
+    "$maude" "$@" </dev/null >"$output" 2>&1
+}
+fail() {
+    echo "$*" >&2
+    cat "$output" >&2
+    exit 1
+}
+reject() {
+    if run_maude "$@"; then
+        fail "Accepted invalid invocation: $*"
+    else
+        status=$?
+        test "$status" -lt 126 && test -s "$output" || fail "Unexpected failure ($status): $*"
+    fi
+}
+check_result() {
+    run_maude "$@" "$input" || fail "Execution failed: $*"
+    test "$(grep -c '^result State: count(0)$' "$output")" -eq 1 || fail "Expected one result: $*"
+    if grep -q 'Warning:' "$output"; then fail "Unexpected warning: $*"; fi
+}
+cat >"$input" <<'MAUDE'
+mod GC-PROFILE is
+  protecting NAT .
+  sort State .
+  op count : Nat -> State .
+  var N : Nat .
+  rl count(s N) => count(N) .
+endm
+rew count(10000) .
+quit
+MAUDE
+
+run_maude --help
+grep -q -e '-gc-tune=' "$output"
+grep -q -e '-gc-profile=' "$output"
+check_result
+if grep -Eq 'GC candidate|GC profile' "$output"; then fail "Unexpected automatic tuning"; fi
+for opt in -gc-tune -gc-tune= -gc-profile -gc-profile=; do
+    reject "$opt" "$input"
+done
+reject "$reuse" "$input"
+reject "$tune"
+reject "-gc-tune=$work/missing/settings" "$input"
+run_maude "$tune" "$input" || fail "Tuning failed"
+test "$(grep -c 'GC candidate' "$output")" -eq 9 || fail "Expected nine candidates"
+grep -q 'GC profile' "$output" || fail "Missing save diagnostic"
+test -s "$profile" || fail "No profile written"
+cp "$profile" "$work/saved"
+check_result "$reuse"
+grep -q 'GC profile' "$output" || fail "Missing load diagnostic"
+if grep -q 'GC candidate' "$output"; then fail "Reuse ran the tuner"; fi
+
+# Even explicit defaults conflict with automatic settings, in either order.
+for opt in "$reuse" "$tune"; do
+    reject "$opt" -gc-initial-kib=220 "$input"
+    reject -gc-min-arenas=0 "$opt" "$input"
+done
+reject "$reuse" "$tune" "$input"
+reject "$tune" "$work/missing.maude"
+# A warning during a trial must also preserve the previously selected settings.
+printf '%s\n' 'rew unknownOperation .' 'quit' >"$work/bad.maude"
+reject "$tune" "$work/bad.maude"
+cmp "$profile" "$work/saved"
+
+# An unrequested profile must have no effect, even if unreadable as a profile.
+printf '%s\n' 'invalid profile' >"$profile"
+reject "$reuse" "$input"
+check_result
+: >"$profile"
+reject "$reuse" "$input"
+cp "$work/saved" "$profile"
+printf '%s\n' 'unexpected trailing record' >>"$profile"
+reject "$reuse" "$input"
+
+cp "$work/saved" "$profile"
+check_result -no-advise "$reuse"
+if grep -q 'GC profile' "$output"; then fail "Unexpected profile diagnostic"; fi
+sed '1s/$/other-host/' "$work/saved" >"$profile"
+reject "$reuse" "$input"
+reject "$tune" "$input"
+grep -q 'other-host' "$profile"
+reject "-gc-tune=$input" "$input"

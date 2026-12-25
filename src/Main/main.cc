@@ -71,6 +71,7 @@
 #include "mixfixModule.hh"
 #include "interpreter.hh"
 #include "global.hh"
+#include "gcProfile.hh"
 
 // Reject signs, trailing characters and overflow before changing the collector.
 static int
@@ -97,6 +98,7 @@ gcOption(const char* arg, const char* digits, int minimum, int maximum)
 int
 main(int argc, char* argv[])
 {
+  GCProfile::startup(argc, argv);
   //
   //	Global function declarations
   //
@@ -231,6 +233,8 @@ main(int argc, char* argv[])
 	      DirectoryManagerSymbol::setAllowDir(true);
 	      ProcessManagerSymbol::setAllowProcesses(true);
 	    }
+	  else if (isFlag(arg, "-gc-profile="))
+	    ;  // already applied before startup
 	  else if (const char* s = isFlag(arg, "-gc-initial-kib="))
 	    MemoryCell::setInitialTargetKiB(gcOption(arg, s, 1, 1048576));
 	  else if (const char* s = isFlag(arg, "-gc-min-arenas="))
@@ -358,6 +362,8 @@ printHelp(const char* name)
     "  -trust\t\tAllow all potentially risky capabilities\n"
     "  -assoc-unif-depth=<float>\tSet depth bound multiplier for associative unification\n"
     "  -latex-log=<filename>\tSet file in which to produce an LaTeX log\n"
+    "  -gc-tune=PATH         Benchmark one batch file and save a machine GC profile\n"
+    "  -gc-profile=PATH      Apply a saved machine GC profile without retuning\n"
     "  -gc-initial-kib=<int> Initial variable storage target in KiB (1..1048576, default 220)\n"
     "  -gc-min-arenas=<int>  Minimum node arenas after GC (0..1024, default 0)\n"
     "Intended for developer use:\n"

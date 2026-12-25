@@ -1,4 +1,5 @@
 TESTS = \
+	gcProfile \
 	gcOptions \
 	directoryTest \
 	fileTest \

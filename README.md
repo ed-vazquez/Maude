@@ -10,8 +10,8 @@ Maude supports in a systematic and efficient way logical reflection. This makes 
 
 ## Collector tuning in this fork
 
-This branch adds two optional startup flags. Omitting both preserves the
-upstream collection policy. The flags can be combined, for example
+Without GC options, Maude retains its upstream collection policy and never
+looks for a settings file. The two manual controls can be combined.
 
 ```sh
 maude -gc-initial-kib=4096 -gc-min-arenas=6 model.maude
@@ -32,6 +32,44 @@ Use `set show gc on .` and `set show resources on .` in Maude to inspect
 collections and resource usage. Compare the same workload with and without
 tuning before choosing a setting. Shipped upstream binaries do not include
 these fork-specific options.
+
+### Calibrate once and reuse
+
+```sh
+maude -gc-tune=search.gc search.maude
+maude -gc-profile=search.gc search.maude
+```
+
+Use a trusted, terminating, deterministic batch file with a representative
+rewrite or search. Include the commands and a final `quit`. Leave rewrite
+statistics visible. Calibration reads the file as standard input from your
+current directory, with timing output disabled. Avoid side effects, clocks,
+random inputs and GC or resource diagnostics. A modules-only file does not
+provide a measurement. The process runs the batch 27 times, then exits.
+No shell, Python, CUDA toolkit or generated model code is needed.
+
+The native POSIX tuner runs each configuration in a fresh Maude process
+three times in rotating order. It measures elapsed time including startup
+and peak resident memory via wait4. The grid includes the unchanged default
+and both 8 and 64 MiB with adaptive, 64, 256 and 512 minimum arenas. Allow
+enough memory for the largest candidate. Among candidates within 3% of
+the fastest median, the one with the lowest observed peak RSS wins.
+The fastest median breaks memory ties. This is a workload-specific estimate
+over nine settings. Run on an idle machine and retune when the workload,
+allocator, build or available memory changes.
+
+Timing is suppressed for comparison. Each trial must exit successfully,
+produce no diagnostics and match the default output byte for byte.
+Any mismatch aborts calibration. This checks observable results and does
+not establish the correctness of the supplied model. Successful calibration
+atomically replaces a valid profile or creates a private file. Use a separate
+path per workload. The versioned file records Maude version, OS, architecture,
+hostname and the two collector settings. Use a new path after a host or
+version change. Profile use is explicit on each subsequent execution,
+performs no calibration, and rejects incompatible or malformed files.
+Do not combine either option with manual GC flags. Use `-no-advise` to
+silence the profile load notice. Run the focused tests from a built tree
+with `make -C tests/Misc check TESTS="gcOptions gcProfile"`.
 
 ## Get Maude
 
