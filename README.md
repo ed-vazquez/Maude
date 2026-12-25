@@ -8,6 +8,31 @@ Rewriting logic is a logic of concurrent change that can naturally deal with sta
 
 Maude supports in a systematic and efficient way logical reflection. This makes Maude remarkably extensible and powerful, supports an extensible algebra of module composition operations, and allows many advanced metaprogramming and metalanguage applications. Indeed, some of the most interesting applications of Maude are metalanguage applications, in which Maude is used to create executable environments for different logics, theorem provers, languages, and models of computation.
 
+## Collector tuning in this fork
+
+This branch adds two optional startup flags. Omitting both preserves the
+upstream collection policy. The flags can be combined, for example
+
+```sh
+maude -gc-initial-kib=4096 -gc-min-arenas=6 model.maude
+```
+
+| Option | Decimal range | Default | Effect |
+| --- | --- | --- | --- |
+| `-gc-initial-kib=N` | 1–1048576 | 220 | Initial collection threshold for variable-length storage, in KiB. The collector can still raise it based on live storage. |
+| `-gc-min-arenas=N` | 0–1024 | 0 | Minimum total number of fixed-size node arenas to retain after a collection. Zero leaves sizing entirely to the collector. |
+
+These values do not impose a memory limit. The variable threshold does
+not reserve storage up front. The arena minimum takes effect at the first
+collection and can increase resident memory substantially. Either allocator
+can still request collection. Invalid values cause startup to fail. For
+repeated flags the last valid value applies, provided every value is valid.
+
+Use `set show gc on .` and `set show resources on .` in Maude to inspect
+collections and resource usage. Compare the same workload with and without
+tuning before choosing a setting. Shipped upstream binaries do not include
+these fork-specific options.
+
 ## Get Maude
 
 The latest version of the Maude distribution can be downloaded from the [releases](https://github.com/maude-lang/Maude/releases) section of this repository. Some previous stable and development versions are also available there, together with a summary of their main changes. More detailed notes for each development release are kept in the [doc](doc) directory.

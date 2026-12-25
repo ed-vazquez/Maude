@@ -1,4 +1,5 @@
 TESTS = \
+	gcOptions \
 	directoryTest \
 	fileTest \
 	timeTest \

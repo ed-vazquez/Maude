@@ -88,6 +88,19 @@ MemoryCell::Bucket* MemoryCell::unusedList = 0;
 size_t MemoryCell::bucketStorage = 0;
 size_t MemoryCell::storageInUse = 0;
 size_t MemoryCell::target = INITIAL_TARGET;
+static int minimumArenas = 0;
+
+void
+MemoryCell::setInitialTargetKiB(int kib)
+{
+  target = static_cast<size_t>(kib) * 1024;
+}
+
+void
+MemoryCell::setMinimumArenas(int count)
+{
+  minimumArenas = count;
+}
 
 pair<double, const char*>
 MemoryCell::memConvert(uint_fast64_t nrBytes)
@@ -392,6 +405,8 @@ MemoryCell::collectGarbage()
   //	Allocate new arenas so that we have at least slopFactor times the actually used nodes.
   //
   int neededArenas = ceil((slopFactor * nrNodesInUse) / ARENA_SIZE);
+  if (neededArenas < minimumArenas)
+    neededArenas = minimumArenas;
   while (nrArenas < neededArenas)
     (void) allocateNewArena();
   //

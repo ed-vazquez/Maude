@@ -1,0 +1,80 @@
+#!/bin/sh
+set -eu
+export MAUDE_LIB="$srcdir/../../src/Main"
+maude=../../src/Main/maude
+output=gcOptions.out
+trap 'rm -f "$output"' EXIT
+"$maude" --help >"$output" 2>&1
+grep -q -- '-gc-initial-kib=' "$output"
+grep -q -- '-gc-min-arenas=' "$output"
+
+for opt in -gc-initial-kib -gc-initial-kib= -gc-initial-kib=0 -gc-initial-kib=-1 \
+           -gc-initial-kib=1048577 -gc-initial-kib=4096KiB -gc-initial-kib=9999999999999999999999 \
+           -gc-min-arenas -gc-min-arenas= -gc-min-arenas=1025 -gc-min-arenas=+1 \
+           '-gc-min-arenas= 3' -gc-min-arenas=1.5; do
+    if "$maude" "$opt" </dev/null >"$output" 2>&1; then
+        echo "Accepted invalid option $opt" >&2
+        exit 1
+    fi
+    grep -q -- "$opt" "$output"
+done
+
+# Force collections after startup using a terminating sequence of rules.
+exercise() {
+    "$maude" -no-banner -no-advise -no-wrap "$@" >"$output" 2>&1 <<'MAUDE'
+set show gc on .
+mod GC-OPTIONS is
+  protecting NAT .
+  sort State .
+  op count : Nat -> State .
+  var N : Nat .
+  rl count(s N) => count(N) .
+endm
+rew count(100000) .
+quit
+MAUDE
+    grep -q 'result State: count(0)' "$output"
+    grep -q 'Garbage collection:' "$output"
+    if grep -q 'Warning:' "$output"; then cat "$output"; exit 1; fi
+}
+# Counts are reported before resizing. Check a subsequent collection.
+last_arenas() {
+    awk '/^Arenas:/ {last=$2; n++} END {if (n<2) exit 1; print last}' "$output"
+}
+exercise
+stock=$(last_arenas)
+test "$stock" -lt 6
+exercise -gc-initial-kib=220 -gc-min-arenas=0
+test "$(last_arenas)" -eq "$stock"
+exercise -gc-initial-kib=4096 -gc-min-arenas=6
+test "$(last_arenas)" -ge 6
+
+# Rotating an associative sequence allocates temporary argument vectors.
+# A smaller initial target should trigger additional collections, while
+# retaining the same result. Avoid hard-coded platform-specific counts.
+collections() {
+    "$maude" -no-banner -no-advise -no-wrap "$@" >"$output" 2>&1 <<'MAUDE'
+set show gc on .
+mod GC-BUCKETS is
+  protecting NAT .
+  sorts Seq State .
+  subsort Nat < Seq .
+  op __ : Seq Seq -> Seq [assoc] .
+  op count : Nat Seq -> State .
+  vars N M : Nat .
+  var L : Seq .
+  rl count(s N,M L) => count(N,L M) .
+endm
+rew count(20000,0 1 2 3 4 5 6 7) .
+quit
+MAUDE
+    grep -Fq 'result State: count(0, 0 1 2 3 4 5 6 7)' "$output" || exit 1
+    if grep -q 'Warning:' "$output"; then exit 1; fi
+    grep -c 'Garbage collection:' "$output"
+}
+default=$(collections)
+explicit=$(collections -gc-initial-kib=220)
+small=$(collections -gc-initial-kib=1)
+test "$default" -eq "$explicit"
+test "$small" -gt "$default"
+test "$(collections -gc-initial-kib=1 -gc-initial-kib=220)" -eq "$default"

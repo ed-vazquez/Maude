@@ -59,6 +59,9 @@ public:
   static bool wantToCollectGarbage();
   static void collectGarbage();
 
+  // Startup tuning. Both controls leave the adaptive growth policy in place.
+  static void setInitialTargetKiB(int kib);
+  static void setMinimumArenas(int count);
   static void setShowGC(bool polarity);
   static void setEarlyQuit(int_fast64_t count);
   //

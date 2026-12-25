@@ -72,6 +72,28 @@
 #include "interpreter.hh"
 #include "global.hh"
 
+// Reject signs, trailing characters and overflow before changing the collector.
+static int
+gcOption(const char* arg, const char* digits, int minimum, int maximum)
+{
+  int value = 0;
+  if (digits != nullptr && *digits != '\0')
+    {
+      for (; *digits != '\0'; ++digits)
+        {
+          int digit = *digits - '0';
+          if (digit < 0 || digit > 9 || value > (maximum - digit) / 10)
+            break;
+          value = value * 10 + digit;
+        }
+      if (*digits == '\0' && value >= minimum)
+        return value;
+    }
+  cerr << "Invalid GC option " << arg << " (expected a decimal integer from "
+       << minimum << " to " << maximum << ").\n";
+  exit(EXIT_FAILURE);
+}
+
 int
 main(int argc, char* argv[])
 {
@@ -209,6 +231,15 @@ main(int argc, char* argv[])
 	      DirectoryManagerSymbol::setAllowDir(true);
 	      ProcessManagerSymbol::setAllowProcesses(true);
 	    }
+	  else if (const char* s = isFlag(arg, "-gc-initial-kib="))
+	    MemoryCell::setInitialTargetKiB(gcOption(arg, s, 1, 1048576));
+	  else if (const char* s = isFlag(arg, "-gc-min-arenas="))
+	    MemoryCell::setMinimumArenas(gcOption(arg, s, 0, 1024));
+	  else if (strcmp(arg, "-gc-initial-kib") == 0 || strcmp(arg, "-gc-min-arenas") == 0)
+	    {
+	      cerr << "Missing =<int> for " << arg << ".\n";
+	      return EXIT_FAILURE;
+	    }
 	  else if (const char* s = isFlag(arg, "-early-quit="))
 	    MemoryCell::setEarlyQuit(strtoul(s, 0, 0));
 	  else if (strcmp(arg, "-ansi-color") == 0 ||
@@ -327,6 +358,8 @@ printHelp(const char* name)
     "  -trust\t\tAllow all potentially risky capabilities\n"
     "  -assoc-unif-depth=<float>\tSet depth bound multiplier for associative unification\n"
     "  -latex-log=<filename>\tSet file in which to produce an LaTeX log\n"
+    "  -gc-initial-kib=<int> Initial variable storage target in KiB (1..1048576, default 220)\n"
+    "  -gc-min-arenas=<int>  Minimum node arenas after GC (0..1024, default 0)\n"
     "Intended for developer use:\n"
     "  -debug\t\tPrint copious messages about internal state (debug build only)\n"
     "  -early-quit=<int>\tQuit abruptly after a given number of garbage collections\n"
